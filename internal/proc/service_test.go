@@ -321,6 +321,39 @@ func (f fakeSource) EnvFor(scope string) (map[string]string, error) {
 	return out, nil
 }
 
+// Nest gets its bind address from [hosts] and the health check dials that
+// address, since a nest bound to a non-loopback address does not answer on
+// localhost.
+func TestNestHostAndProbe(t *testing.T) {
+	for _, tc := range []struct {
+		bind, wantEnv, wantProbe string
+	}{
+		{"", "127.0.0.1", "127.0.0.1:30221"}, // config from before [hosts]
+		{"127.0.0.1", "127.0.0.1", "127.0.0.1:30221"},
+		{"10.250.0.1", "10.250.0.1", "10.250.0.1:30221"},
+		{"0.0.0.0", "0.0.0.0", "localhost:30221"},
+		{"::", "::", "localhost:30221"},
+		{"fd00::1", "fd00::1", "[fd00::1]:30221"},
+	} {
+		cfg := config.Default()
+		cfg.Repos.Nest = "/repos/nest"
+		cfg.Hosts.Nest = tc.bind
+		s, err := buildService(cfg, "nest")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.Env["NEST_HOST"] != tc.wantEnv {
+			t.Errorf("bind %q: NEST_HOST = %q, want %q", tc.bind, s.Env["NEST_HOST"], tc.wantEnv)
+		}
+		if len(s.Health.TCP) != 1 || s.Health.TCP[0] != tc.wantProbe {
+			t.Errorf("bind %q: probe = %v, want %q", tc.bind, s.Health.TCP, tc.wantProbe)
+		}
+	}
+	if got := config.Default().Hosts.Nest; got != "127.0.0.1" {
+		t.Errorf("default hosts.nest = %q, want 127.0.0.1", got)
+	}
+}
+
 func TestDjangoServicesUnbuffered(t *testing.T) {
 	cfg := config.Default()
 	for _, name := range []string{"django", "huey"} {

@@ -157,6 +157,7 @@ rweb config set-repo nest            ""                              # clear opt
 | `[repos]`    | `rotkehlchen_web`, `rotki_com`, `nest`, `rotki_com_e2e`           | Absolute paths to your checkouts. `nest` optional. |
 | `[tools]`    | `uv`, `pnpm`, `docker`, `make`                                    | Executable names or paths (default: bare names).   |
 | `[ports]`    | `postgres`, `redis`, `django`, `go_dev`, `nuxt`, `nest`, `traefik_https` | Used for health probes + conflict detection. |
+| `[hosts]`    | `nest`                                                            | Address nest listens on (`NEST_HOST`, default `127.0.0.1`). For Traefik to reach it, set the address containers see as `host.docker.internal`. |
 | `[secrets]`  | `age_recipient`, `keyring_service`, `keyring_user`                | Managed by `rweb init`; rarely edited by hand.     |
 | `[db]`       | `name`, `user`, `host`, `port`                                    | Local Postgres connection (password is a secret).  |
 | `[review]`   | `static_dir`, `port`                                              | The `review-static` profile's SSG serve.           |

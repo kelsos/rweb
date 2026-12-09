@@ -5,8 +5,10 @@ package proc
 
 import (
 	"fmt"
+	"net"
 	"path/filepath"
 	"runtime"
+	"strconv"
 
 	"github.com/kelsos/rweb/internal/config"
 	"github.com/kelsos/rweb/internal/envutil"
@@ -112,6 +114,25 @@ func shortTmpdirFor(goos string) map[string]string {
 	return map[string]string{"TMPDIR": "/tmp"}
 }
 
+// nestHost is the address nest listens on, falling back to loopback for a
+// config written before [hosts] existed or with the key left empty.
+func nestHost(cfg *config.Config) string {
+	if cfg.Hosts.Nest == "" {
+		return "127.0.0.1"
+	}
+	return cfg.Hosts.Nest
+}
+
+// probeHost is where a health check dials a service bound to bind: a wildcard
+// address accepts on loopback too, anything else only on itself.
+func probeHost(bind string) string {
+	switch bind {
+	case "", "0.0.0.0", "::":
+		return "localhost"
+	}
+	return bind
+}
+
 func buildService(cfg *config.Config, name string) (Service, error) {
 	rw := cfg.Repos.RotkehlchenWeb
 	rc := cfg.Repos.RotkiCom
@@ -170,17 +191,20 @@ func buildService(cfg *config.Config, name string) (Service, error) {
 			return Service{}, fmt.Errorf("nest requested but repos.nest is not configured")
 		}
 		// rotki_nest is a Rust/axum service: `cargo run`, config from its own
-		// committed configuration.yaml (incl. DB creds), with NEST_PORT to align
-		// on rweb's port. SQLX_OFFLINE uses the repo's .sqlx cache so the build
-		// needs no live DB / DATABASE_URL.
+		// committed configuration.yaml (incl. DB creds), with NEST_HOST and
+		// NEST_PORT to align on rweb's [hosts] and [ports]. SQLX_OFFLINE uses the
+		// repo's .sqlx cache so the build needs no live DB / DATABASE_URL.
+		host := nestHost(cfg)
+		port := strconv.Itoa(cfg.Ports.Nest)
 		return Service{
 			Name: "nest", Dir: cfg.Repos.Nest, Cmd: cfg.Tools.Cargo,
 			Args: []string{"run"},
 			Env: map[string]string{
-				"NEST_PORT":    fmt.Sprintf("%d", cfg.Ports.Nest),
+				"NEST_HOST":    host,
+				"NEST_PORT":    port,
 				"SQLX_OFFLINE": "true",
 			},
-			Health: Health{TCP: []string{fmt.Sprintf("localhost:%d", cfg.Ports.Nest)}},
+			Health: Health{TCP: []string{net.JoinHostPort(probeHost(host), port)}},
 		}, nil
 	case "build-web":
 		// Same env as the nuxt dev server: NUXT_PUBLIC_* values are baked at

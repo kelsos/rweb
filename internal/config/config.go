@@ -18,6 +18,7 @@ type Config struct {
 	Repos    Repos              `toml:"repos"`
 	Tools    Tools              `toml:"tools"`
 	Ports    Ports              `toml:"ports"`
+	Hosts    Hosts              `toml:"hosts"`
 	Secrets  Secrets            `toml:"secrets"`
 	DB       DB                 `toml:"db"`
 	Review   Review             `toml:"review"`
@@ -117,6 +118,16 @@ type Ports struct {
 	TraefikHTTPS int `toml:"traefik_https"`
 }
 
+// Hosts holds the addresses services rweb starts itself listen on.
+type Hosts struct {
+	// Nest is passed to nest as NEST_HOST. 127.0.0.1 keeps it private to this
+	// machine. To route it through the Traefik container, set an address
+	// containers reach as host.docker.internal (e.g. a dummy interface that the
+	// daemon's host-gateway-ip points at). The address must exist on the host,
+	// or nest fails to bind.
+	Nest string `toml:"nest"`
+}
+
 // Secrets describes where the age identity lives.
 type Secrets struct {
 	AgeRecipient   string `toml:"age_recipient"`   // public key, used to encrypt
@@ -156,6 +167,7 @@ func Default() *Config {
 			Postgres: 5432, Redis: 6379, Django: 8000,
 			GoDev: 3000, Nuxt: 3001, Nest: 30221, TraefikHTTPS: 443,
 		},
+		Hosts:   Hosts{Nest: "127.0.0.1"},
 		Secrets: Secrets{KeyringService: appName, KeyringUser: "age-identity"},
 		DB:      DB{Name: "rotkehlchen_db", User: "rotkehlchen", Host: "localhost", Port: 5432},
 		Review:  Review{StaticDir: "packages/website/.output/public", Port: 3000},
