@@ -20,6 +20,8 @@ func Execute() error {
 		"target a repo's git worktree for this run, e.g. --worktree rotki_com=develop (repeatable)")
 	root.PersistentFlags().StringVar(&envOverride, "env", "",
 		"target a named environment for this run (overrides the sticky `rweb env use` selection)")
+	root.PersistentFlags().StringVar(&djangoServerOverride, "django-server", "",
+		"serve django with runserver or gunicorn for this run (overrides [django] server)")
 	root.AddCommand(
 		initCmd(),
 		doctorCmd(),
