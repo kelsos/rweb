@@ -19,6 +19,7 @@ type Config struct {
 	Tools    Tools              `toml:"tools"`
 	Ports    Ports              `toml:"ports"`
 	Hosts    Hosts              `toml:"hosts"`
+	Django   Django             `toml:"django"`
 	Secrets  Secrets            `toml:"secrets"`
 	DB       DB                 `toml:"db"`
 	Review   Review             `toml:"review"`
@@ -128,6 +129,30 @@ type Hosts struct {
 	Nest string `toml:"nest"`
 }
 
+// Django server modes.
+const (
+	DjangoRunserver = "runserver"
+	DjangoGunicorn  = "gunicorn"
+)
+
+// Django selects how the django service serves the app.
+type Django struct {
+	// Server is "runserver" (Django's dev server, reloads on code changes) or
+	// "gunicorn", which serves the app the way the production image does:
+	// gthread workers with --preload and no reload. Use gunicorn to test
+	// changes to threading, worker startup or the gunicorn settings.
+	Server string `toml:"server"`
+	// Workers and Threads size gunicorn (WORKERS and THREADS in the image).
+	// Concurrency is Workers * Threads, and so is the Postgres connection count.
+	Workers int `toml:"workers"`
+	Threads int `toml:"threads"`
+}
+
+// ValidDjangoServer reports whether s names a django server mode.
+func ValidDjangoServer(s string) bool {
+	return s == DjangoRunserver || s == DjangoGunicorn
+}
+
 // Secrets describes where the age identity lives.
 type Secrets struct {
 	AgeRecipient   string `toml:"age_recipient"`   // public key, used to encrypt
@@ -168,6 +193,7 @@ func Default() *Config {
 			GoDev: 3000, Nuxt: 3001, Nest: 30221, TraefikHTTPS: 443,
 		},
 		Hosts:   Hosts{Nest: "127.0.0.1"},
+		Django:  Django{Server: DjangoRunserver, Workers: 2, Threads: 4},
 		Secrets: Secrets{KeyringService: appName, KeyringUser: "age-identity"},
 		DB:      DB{Name: "rotkehlchen_db", User: "rotkehlchen", Host: "localhost", Port: 5432},
 		Review:  Review{StaticDir: "packages/website/.output/public", Port: 3000},

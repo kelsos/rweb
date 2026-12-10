@@ -15,11 +15,14 @@ func Execute() error {
 		Long:          "rweb starts, stops and supervises the full rotki.com local development stack,\nwith centrally-managed, agent-opaque secrets.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		Version:       resolveVersion(),
 	}
 	root.PersistentFlags().StringArrayVar(&worktreeOverrides, "worktree", nil,
 		"target a repo's git worktree for this run, e.g. --worktree rotki_com=develop (repeatable)")
 	root.PersistentFlags().StringVar(&envOverride, "env", "",
 		"target a named environment for this run (overrides the sticky `rweb env use` selection)")
+	root.PersistentFlags().StringVar(&djangoServerOverride, "django-server", "",
+		"serve django with runserver or gunicorn for this run (overrides [django] server)")
 	root.AddCommand(
 		initCmd(),
 		doctorCmd(),
@@ -40,6 +43,7 @@ func Execute() error {
 		reviewCmd(),
 		dashboardCmd(),
 		worktreeCmd(),
+		versionCmd(),
 	)
 	// Add an `install` subcommand under Cobra's auto-generated `completion`
 	// command (which only prints), so users can install/update completions in
