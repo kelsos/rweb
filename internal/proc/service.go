@@ -133,6 +133,36 @@ func probeHost(bind string) string {
 	return bind
 }
 
+// djangoArgs is the `uv` command line for the django service. runserver is the
+// default; gunicorn mirrors the production image's docker/entrypoint.sh (gthread
+// workers, --preload, logs to stdout) so threading and worker startup can be
+// tested locally. gunicorn doesn't serve /static, so the admin has no CSS.
+func djangoArgs(cfg *config.Config) ([]string, error) {
+	bind := fmt.Sprintf("0.0.0.0:%d", cfg.Ports.Django)
+	switch cfg.Django.Server {
+	case "", config.DjangoRunserver:
+		return []string{"run", "manage.py", "runserver", bind}, nil
+	case config.DjangoGunicorn:
+		if cfg.Django.Workers < 1 || cfg.Django.Threads < 1 {
+			return nil, fmt.Errorf("django.workers and django.threads must be at least 1 (got %d, %d)",
+				cfg.Django.Workers, cfg.Django.Threads)
+		}
+		return []string{
+			"run", "gunicorn", "rotkehlchen.wsgi:application",
+			"-k", "gthread",
+			"-w", strconv.Itoa(cfg.Django.Workers),
+			"--threads", strconv.Itoa(cfg.Django.Threads),
+			"-b", bind,
+			"--preload",
+			"--access-logfile", "-",
+			"--error-logfile", "-",
+		}, nil
+	default:
+		return nil, fmt.Errorf("unknown django.server %q (want %s or %s)",
+			cfg.Django.Server, config.DjangoRunserver, config.DjangoGunicorn)
+	}
+}
+
 func buildService(cfg *config.Config, name string) (Service, error) {
 	rw := cfg.Repos.RotkehlchenWeb
 	rc := cfg.Repos.RotkiCom
@@ -155,13 +185,17 @@ func buildService(cfg *config.Config, name string) (Service, error) {
 			},
 		}, nil
 	case "django":
+		args, err := djangoArgs(cfg)
+		if err != nil {
+			return Service{}, err
+		}
 		return Service{
 			Name: "django", Dir: rw, Cmd: cfg.Tools.UV,
-			Args:     []string{"run", "manage.py", "runserver", fmt.Sprintf("0.0.0.0:%d", cfg.Ports.Django)},
+			Args:     args,
 			EnvFiles: rwEnv, Scope: secrets.ScopeDjango,
 			// Unbuffer Python stdout/stderr so log lines reach the file promptly
 			// (Python block-buffers when not writing to a TTY, and rweb captures
-			// to a file). --runserver also already auto-reloads.
+			// to a file). runserver also already auto-reloads.
 			Env:    map[string]string{"PYTHONUNBUFFERED": "1"},
 			Health: Health{HTTP: fmt.Sprintf("http://localhost:%d/", cfg.Ports.Django)},
 		}, nil

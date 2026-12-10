@@ -28,6 +28,9 @@ func loadCfg() (*config.Config, error) {
 		return nil, err
 	}
 	applyEnv(cfg)
+	if err := applyDjangoServer(cfg, djangoServerOverride); err != nil {
+		return nil, err
+	}
 	return cfg, nil
 }
 

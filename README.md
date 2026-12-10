@@ -57,6 +57,30 @@ too (equivalent to `rweb down` + `rweb docker down`).
 
 Profiles live in `config.toml` — add or tweak them there.
 
+### Serving Django with gunicorn
+
+The `django` service runs `manage.py runserver` by default, which reloads on code
+changes. To serve the app the way the production image does (gunicorn with
+gthread workers and `--preload`), pick gunicorn for one run or make it sticky:
+
+```sh
+rweb --django-server gunicorn up                  # this run only
+rweb --django-server gunicorn restart django      # switch a running stack
+```
+
+```toml
+[django]
+server  = "gunicorn"   # or "runserver" (default)
+workers = 2            # gunicorn worker processes
+threads = 4            # threads per worker
+```
+
+Use it to test threading, worker startup or gunicorn changes. gunicorn doesn't
+reload on code changes and doesn't serve `/static`: production serves it from
+nginx, which the local stack lacks, so the Django admin loads without its CSS.
+The flag isn't remembered: a later `rweb restart django` without it goes back to
+the configured server.
+
 ## Dashboard keys
 
 | Key       | Action                                   |
@@ -158,6 +182,7 @@ rweb config set-repo nest            ""                              # clear opt
 | `[tools]`    | `uv`, `pnpm`, `docker`, `make`                                    | Executable names or paths (default: bare names).   |
 | `[ports]`    | `postgres`, `redis`, `django`, `go_dev`, `nuxt`, `nest`, `traefik_https` | Used for health probes + conflict detection. |
 | `[hosts]`    | `nest`                                                            | Address nest listens on (`NEST_HOST`, default `127.0.0.1`). For Traefik to reach it, set the address containers see as `host.docker.internal`. |
+| `[django]`   | `server`, `workers`, `threads`                                    | How the django service serves the app (`runserver` or `gunicorn`); see [Serving Django with gunicorn](#serving-django-with-gunicorn). |
 | `[secrets]`  | `age_recipient`, `keyring_service`, `keyring_user`                | Managed by `rweb init`; rarely edited by hand.     |
 | `[db]`       | `name`, `user`, `host`, `port`                                    | Local Postgres connection (password is a secret).  |
 | `[review]`   | `static_dir`, `port`                                              | The `review-static` profile's SSG serve.           |

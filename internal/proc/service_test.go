@@ -416,3 +416,41 @@ func TestBuildEnvTmpdirOverridesInherited(t *testing.T) {
 		t.Errorf("composed env should resolve TMPDIR to /tmp, got %q", last)
 	}
 }
+
+func TestDjangoServerArgs(t *testing.T) {
+	cfg := config.Default()
+	cfg.Repos.RotkehlchenWeb = t.TempDir()
+
+	s, err := buildService(cfg, "django")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(s.Args, " "); got != "run manage.py runserver 0.0.0.0:8000" {
+		t.Errorf("default django args = %q", got)
+	}
+
+	cfg.Django.Server = config.DjangoGunicorn
+	cfg.Django.Workers, cfg.Django.Threads = 3, 5
+	s, err = buildService(cfg, "django")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(s.Args, " ")
+	for _, want := range []string{
+		"run gunicorn rotkehlchen.wsgi:application",
+		"-k gthread", "-w 3", "--threads 5", "-b 0.0.0.0:8000", "--preload",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("gunicorn args %q lack %q", got, want)
+		}
+	}
+
+	cfg.Django.Threads = 0
+	if _, err := buildService(cfg, "django"); err == nil {
+		t.Error("gunicorn with 0 threads accepted")
+	}
+	cfg.Django.Server = "uwsgi"
+	if _, err := buildService(cfg, "django"); err == nil {
+		t.Error("unknown django server accepted")
+	}
+}
