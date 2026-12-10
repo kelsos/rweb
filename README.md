@@ -147,6 +147,17 @@ make install    # -> ~/.local/bin/rweb (no sudo)
 make hooks      # enable the pre-commit checks (gofmt/vet/build/test)
 ```
 
+Use `make` rather than a bare `go build`: Go records the commit in the build
+info but not the tag it sits on, so a plain build reports a bare SHA. The
+Makefile derives the version with `git describe --tags --dirty --always` and
+passes it at link time, which is why `rweb version` (or `rweb --version`) reads
+`v0.1.0-2-gabc1234` instead of `abc1234def56`.
+
+`make version` prints what a build would stamp without building. Building from
+a source archive with no git works too: pass `make install VERSION=v1.2.3`, or
+pass nothing and the binary falls back to the revision Go stamped into its
+build info.
+
 ## Shell completion
 
 ```sh
